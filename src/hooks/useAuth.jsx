@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { getDefaultCompany, getLoggedUser, getUserProfile, loginWithPassword, logoutUser } from '../api/auth';
+import { setSandboxUser } from '../api/sandboxStore';
 
 const AuthContext = createContext(null);
 
@@ -13,10 +14,12 @@ export function AuthProvider({ children }) {
     try {
       const email = await getLoggedUser();
       if (!email || email === 'Guest') {
+        setSandboxUser('guest');
         setUser(null);
         setCompany(null);
         return null;
       }
+      setSandboxUser(email);
       const [profile, defaultCompany] = await Promise.all([
         getUserProfile(email),
         getDefaultCompany(),
@@ -56,6 +59,7 @@ export function AuthProvider({ children }) {
 
   const signOut = useCallback(async () => {
     await logoutUser();
+    setSandboxUser('guest');
     setUser(null);
     setCompany(null);
   }, []);

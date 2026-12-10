@@ -1,4 +1,13 @@
-const STORAGE_KEY = 'akuren_erp_pwa_sandbox_v1';
+const BASE_STORAGE_KEY = 'akuren_erp_pwa_sandbox_v1';
+let activeSandboxUser = 'guest';
+
+export function setSandboxUser(email) {
+  activeSandboxUser = (email && String(email).trim().toLowerCase()) || 'guest';
+}
+
+function getStorageKey() {
+  return `${BASE_STORAGE_KEY}::${activeSandboxUser}`;
+}
 
 export function isSandboxMode() {
   return String(import.meta.env.VITE_PWA_SANDBOX_MODE || '').toLowerCase() === 'true';
@@ -17,7 +26,7 @@ function emptyState() {
 
 export function loadSandboxState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(getStorageKey());
     if (!raw) return emptyState();
     const parsed = JSON.parse(raw);
     return { ...emptyState(), ...parsed };
@@ -27,11 +36,11 @@ export function loadSandboxState() {
 }
 
 export function saveSandboxState(state) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  localStorage.setItem(getStorageKey(), JSON.stringify(state));
 }
 
 export function resetSandboxState() {
-  localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(getStorageKey());
 }
 
 export function getSandboxSummary() {
