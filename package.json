@@ -1,0 +1,26 @@
+{
+  "name": "akuren-erpnext-pwa",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Independent React.js PWA mobile application for Akuren Crane Manufacturing ERPNext",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 5173"
+  },
+  "dependencies": {
+    "html5-qrcode": "^2.3.8",
+    "i18next": "^23.16.4",
+    "lucide-react": "^0.460.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-i18next": "^15.1.1",
+    "react-router-dom": "^6.28.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^5.4.11",
+    "vite-plugin-pwa": "^0.21.1"
+  }
+}

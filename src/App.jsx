@@ -1,0 +1,159 @@
+import React from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AuthProvider, useAuth } from './hooks/useAuth';
+import LoginPage from './pages/LoginPage';
+import DashboardPage from './pages/DashboardPage';
+import PartsPage from './pages/PartsPage';
+import NewPartPage from './pages/NewPartPage';
+import PartDetailPage from './pages/PartDetailPage';
+import ScanPage from './pages/ScanPage';
+import StockHubPage from './pages/StockHubPage';
+import StockEntryPage from './pages/StockEntryPage';
+import StockCountPage from './pages/StockCountPage';
+import WarehousesPage from './pages/WarehousesPage';
+import ReportsPage from './pages/ReportsPage';
+import MoreSettingsPage from './pages/MoreSettingsPage';
+
+function ProtectedRoute({ children }) {
+  const { isAuthenticated, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="center-state" style={{ minHeight: '100dvh' }}>
+        <div className="spinner" />
+      </div>
+    );
+  }
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+  return children;
+}
+
+function PublicOnlyRoute({ children }) {
+  const { isAuthenticated, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="center-state" style={{ minHeight: '100dvh' }}>
+        <div className="spinner" />
+      </div>
+    );
+  }
+  if (isAuthenticated) {
+    return <Navigate to="/" replace />;
+  }
+  return children;
+}
+
+function AppRoutes() {
+  return (
+    <Routes>
+      <Route
+        path="/login"
+        element={
+          <PublicOnlyRoute>
+            <LoginPage />
+          </PublicOnlyRoute>
+        }
+      />
+      <Route
+        path="/"
+        element={
+          <ProtectedRoute>
+            <DashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/parts"
+        element={
+          <ProtectedRoute>
+            <PartsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/parts/new"
+        element={
+          <ProtectedRoute>
+            <NewPartPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/parts/:itemCode"
+        element={
+          <ProtectedRoute>
+            <PartDetailPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/scan"
+        element={
+          <ProtectedRoute>
+            <ScanPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/stock"
+        element={
+          <ProtectedRoute>
+            <StockHubPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/stock/entry"
+        element={
+          <ProtectedRoute>
+            <StockEntryPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/stock/count"
+        element={
+          <ProtectedRoute>
+            <StockCountPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/warehouses"
+        element={
+          <ProtectedRoute>
+            <WarehousesPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/reports"
+        element={
+          <ProtectedRoute>
+            <ReportsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/more"
+        element={
+          <ProtectedRoute>
+            <MoreSettingsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </BrowserRouter>
+  );
+}

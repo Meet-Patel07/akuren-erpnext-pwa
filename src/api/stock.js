@@ -1,0 +1,156 @@
+import { apiRequest } from './client';
+
+export async function fetchRecentStockEntries(limit = 20) {
+  const res = await apiRequest('/api/resource/Stock Entry', {
+    params: {
+      fields: JSON.stringify([
+        'name',
+        'stock_entry_type',
+        'posting_date',
+        'posting_time',
+        'from_warehouse',
+        'to_warehouse',
+        'docstatus',
+        'total_amount',
+        'modified',
+      ]),
+      order_by: 'modified desc',
+      limit_page_length: limit,
+    },
+  });
+  return res?.data || [];
+}
+
+export async function createStockEntry({
+  stockEntryType,
+  company,
+  postingDate,
+  fromWarehouse,
+  toWarehouse,
+  remarks,
+  items,
+  submit = false,
+}) {
+  const doc = {
+    doctype: 'Stock Entry',
+    stock_entry_type: stockEntryType,
+    company: company || undefined,
+    posting_date: postingDate || undefined,
+    from_warehouse: fromWarehouse || undefined,
+    to_warehouse: toWarehouse || undefined,
+    remarks: remarks || undefined,
+    items: items.map((line) => ({
+      item_code: line.item_code,
+      qty: Number(line.qty),
+      s_warehouse: line.s_warehouse || fromWarehouse || undefined,
+      t_warehouse: line.t_warehouse || toWarehouse || undefined,
+      basic_rate: line.basic_rate !== '' && line.basic_rate !== undefined ? Number(line.basic_rate) : undefined,
+      allow_zero_valuation_rate:
+        stockEntryType === 'Material Receipt' && (!line.basic_rate || Number(line.basic_rate) === 0)
+          ? 1
+          : undefined,
+    })),
+  };
+
+  const created = await apiRequest('/api/resource/Stock Entry', {
+    method: 'POST',
+    body: doc,
+  });
+
+  if (submit && created?.data) {
+    const submitted = await apiRequest('/api/method/frappe.client.submit', {
+      method: 'POST',
+      body: { doc: created.data },
+    });
+    return submitted?.message || created.data;
+  }
+
+  return created?.data;
+}
+
+export async function createStockReconciliation({
+  company,
+  postingDate,
+  warehouse,
+  items,
+  submit = false,
+}) {
+  const doc = {
+    doctype: 'Stock Reconciliation',
+    purpose: 'Stock Reconciliation',
+    company: company || undefined,
+    posting_date: postingDate || undefined,
+    set_warehouse: warehouse || undefined,
+    items: items.map((line) => ({
+      item_code: line.item_code,
+      warehouse: line.warehouse || warehouse,
+      qty: Number(line.counted_qty),
+      valuation_rate:
+        line.valuation_rate !== '' && line.valuation_rate !== undefined
+          ? Number(line.valuation_rate)
+          : undefined,
+    })),
+  };
+
+  const created = await apiRequest('/api/resource/Stock Reconciliation', {
+    method: 'POST',
+    body: doc,
+  });
+
+  if (submit && created?.data) {
+    const submitted = await apiRequest('/api/method/frappe.client.submit', {
+      method: 'POST',
+      body: { doc: created.data },
+    });
+    return submitted?.message || created.data;
+  }
+
+  return created?.data;
+}
+
+export async function fetchStockLedger({ itemCode = '', warehouse = '', limit = 60 } = {}) {
+  const filters = [['is_cancelled', '=', 0]];
+  if (itemCode) filters.push(['item_code', '=', itemCode]);
+  if (warehouse && warehouse !== 'ALL') filters.push(['warehouse', '=', warehouse]);
+
+  const res = await apiRequest('/api/resource/Stock Ledger Entry', {
+    params: {
+      fields: JSON.stringify([
+        'name',
+        'item_code',
+        'warehouse',
+        'posting_date',
+        'posting_time',
+        'voucher_type',
+        'voucher_no',
+        'actual_qty',
+        'qty_after_transaction',
+        'stock_uom',
+      ]),
+      filters: JSON.stringify(filters),
+      order_by: 'posting_date desc, posting_time desc, creation desc',
+      limit_page_length: limit,
+    },
+  });
+  return res?.data || [];
+}
+
+export async function fetchLowStockItems(limit = 50) {
+  const res = await apiRequest('/api/resource/Bin', {
+    params: {
+      fields: JSON.stringify([
+        'name',
+        'item_code',
+        'warehouse',
+        'actual_qty',
+        'reserved_qty',
+        'projected_qty',
+        'stock_uom',
+      ]),
+      filters: JSON.stringify([['actual_qty', '<=', 5]]),
+      order_by: 'actual_qty asc',
+      limit_page_length: limit,
+    },
+  });
+  return res?.data || [];
+}

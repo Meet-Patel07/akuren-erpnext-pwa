@@ -1,0 +1,46 @@
+:root {
+  /* Akuren Brand Tokens (matched to https://next.akuren.cloud/) */
+  --akuren-maroon: #9B2C2C;
+  --akuren-maroon-hover: #7F2222;
+  --akuren-maroon-soft: #FDF2F2;
+  --akuren-amber: #E69B00;
+  --akuren-amber-bright: #F0A500;
+  --akuren-amber-soft: #FFFBEB;
+
+  /* Frappe / ERPNext Desk Surface Tokens */
+  --bg-desk: #F4F5F6;
+  --bg-card: #FFFFFF;
+  --bg-subtle: #F8F9FA;
+  --bg-input: #FFFFFF;
+  --border-color: #E2E8F0;
+  --border-strong: #CBD5E1;
+
+  /* Text Hierarchy */
+  --text-primary: #1F272E;
+  --text-secondary: #525F6C;
+  --text-muted: #68717A;
+  --text-on-brand: #FFFFFF;
+
+  /* Semantic ERPNext Badges */
+  --status-success-bg: #E6F4EA;
+  --status-success-text: #137333;
+  --status-warning-bg: #FEF7E0;
+  --status-warning-text: #B06000;
+  --status-danger-bg: #FCE8E6;
+  --status-danger-text: #C5221F;
+  --status-info-bg: #E8F0FE;
+  --status-info-text: #1967D2;
+  --status-neutral-bg: #EEF0F2;
+  --status-neutral-text: #4B5563;
+
+  /* Layout & Touch Targets */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-modal: 0 12px 32px rgba(15, 23, 42, 0.16);
+  --touch-min: 44px;
+  --header-height: 58px;
+  --bottom-nav-height: 64px;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans Gujarati', 'Noto Sans Devanagari', sans-serif;
+}
