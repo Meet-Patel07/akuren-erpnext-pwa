@@ -6,6 +6,11 @@ import './styles/global.css';
 import './locales/i18n';
 import App from './App';
 
+const savedTheme = localStorage.getItem('akuren_pwa_theme');
+if (savedTheme === 'dark' || savedTheme === 'light') {
+  document.documentElement.setAttribute('data-theme', savedTheme);
+}
+
 registerSW({ immediate: true });
 
 ReactDOM.createRoot(document.getElementById('root')).render(

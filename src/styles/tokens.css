@@ -1,46 +1,94 @@
-:root {
-  /* Akuren Brand Tokens (matched to https://next.akuren.cloud/) */
-  --akuren-maroon: #9B2C2C;
-  --akuren-maroon-hover: #7F2222;
-  --akuren-maroon-soft: #FDF2F2;
-  --akuren-amber: #E69B00;
-  --akuren-amber-bright: #F0A500;
-  --akuren-amber-soft: #FFFBEB;
+:root,
+[data-theme='light'] {
+  /* Exact Akuren Brand Palette from apps/akuren_erp/public/css/akuren_desk.css & akuren_web.css */
+  --akuren-maroon: #9c2f2a;
+  --akuren-maroon-dark: #84100a;
+  --akuren-maroon-darker: #6b0d08;
+  --akuren-maroon-tint: #f8eae9;
+  --akuren-amber: #f2a900;
+  --akuren-amber-soft: #fff8e6;
 
-  /* Frappe / ERPNext Desk Surface Tokens */
-  --bg-desk: #F4F5F6;
-  --bg-card: #FFFFFF;
-  --bg-subtle: #F8F9FA;
-  --bg-input: #FFFFFF;
-  --border-color: #E2E8F0;
-  --border-strong: #CBD5E1;
+  --dock-ink: #b25a54;
+  --dock-ink-hover: var(--akuren-maroon);
+  --dock-ink-active: var(--akuren-maroon-dark);
+
+  /* Frappe v16 Desk Light Surfaces */
+  --bg-desk: #f4f5f6;
+  --bg-rail: #ffffff;
+  --bg-sidebar: #fbfbfc;
+  --bg-card: #ffffff;
+  --bg-subtle: #f8f9fa;
+  --bg-input: #ffffff;
+  --border-color: #e2e8f0;
+  --border-strong: #cbd5e1;
 
   /* Text Hierarchy */
-  --text-primary: #1F272E;
-  --text-secondary: #525F6C;
-  --text-muted: #68717A;
-  --text-on-brand: #FFFFFF;
+  --text-primary: #1f272e;
+  --text-secondary: #525f6c;
+  --text-muted: #68717a;
+  --text-on-brand: #ffffff;
 
   /* Semantic ERPNext Badges */
-  --status-success-bg: #E6F4EA;
+  --status-success-bg: #e6f4ea;
   --status-success-text: #137333;
-  --status-warning-bg: #FEF7E0;
-  --status-warning-text: #B06000;
-  --status-danger-bg: #FCE8E6;
-  --status-danger-text: #C5221F;
-  --status-info-bg: #E8F0FE;
-  --status-info-text: #1967D2;
-  --status-neutral-bg: #EEF0F2;
-  --status-neutral-text: #4B5563;
+  --status-warning-bg: #fef7e0;
+  --status-warning-text: #b06000;
+  --status-danger-bg: #fce8e6;
+  --status-danger-text: #c5221f;
+  --status-info-bg: #e8f0fe;
+  --status-info-text: #1967d2;
+  --status-neutral-bg: #eef0f2;
+  --status-neutral-text: #4b5563;
 
-  /* Layout & Touch Targets */
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
   --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-modal: 0 12px 32px rgba(15, 23, 42, 0.16);
-  --touch-min: 44px;
-  --header-height: 58px;
-  --bottom-nav-height: 64px;
+  --shadow-modal: 0 12px 32px rgba(15, 23, 42, 0.18);
+  --touch-min: 42px;
+  --header-height: 54px;
+  --rail-width: 60px;
+  --sidebar-width: 236px;
+  --bottom-nav-height: 62px;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans Gujarati', 'Noto Sans Devanagari', sans-serif;
+}
+
+[data-theme='dark'] {
+  --akuren-maroon: #b9443d;
+  --akuren-maroon-dark: #9c2f2a;
+  --akuren-maroon-darker: #84100a;
+  --akuren-maroon-tint: rgba(185, 68, 61, 0.22);
+  --akuren-amber: #f2a900;
+  --akuren-amber-soft: rgba(242, 169, 0, 0.14);
+
+  --dock-ink: #c98a85;
+  --dock-ink-hover: #dba39e;
+  --dock-ink-active: #f0c4c0;
+
+  --bg-desk: #16191d;
+  --bg-rail: #1c2026;
+  --bg-sidebar: #191d22;
+  --bg-card: #1f242b;
+  --bg-subtle: #252b33;
+  --bg-input: #171a20;
+  --border-color: #2f3640;
+  --border-strong: #3e4754;
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --text-on-brand: #ffffff;
+
+  --status-success-bg: rgba(19, 115, 51, 0.25);
+  --status-success-text: #86efac;
+  --status-warning-bg: rgba(176, 96, 0, 0.28);
+  --status-warning-text: #fde047;
+  --status-danger-bg: rgba(197, 34, 31, 0.28);
+  --status-danger-text: #fca5a5;
+  --status-info-bg: rgba(25, 103, 210, 0.28);
+  --status-info-text: #93c5fd;
+  --status-neutral-bg: #2a313b;
+  --status-neutral-text: #cbd5e1;
+
+  --shadow-card: 0 1px 4px rgba(0, 0, 0, 0.35);
 }

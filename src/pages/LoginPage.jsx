@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { sendEmailLoginLink } from '../api/auth';
-import { resolveFileUrl } from '../api/client';
 
 const LANGUAGES = [
   { code: 'en', label: 'English' },
@@ -87,7 +86,7 @@ export default function LoginPage() {
 
       <div className="login-card">
         <img
-          src={resolveFileUrl('/files/akuren-logo.png')}
+          src="/icons/akuren-logo.png"
           onError={(e) => {
             e.currentTarget.src = '/icons/akuren-icon.svg';
           }}

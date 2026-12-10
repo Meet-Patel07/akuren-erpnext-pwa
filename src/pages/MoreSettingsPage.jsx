@@ -7,12 +7,16 @@ import {
   Download,
   Globe,
   LogOut,
+  Moon,
   Server,
+  Settings,
+  Sun,
   User as UserIcon,
 } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import { useAuth } from '../hooks/useAuth';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { useTheme } from '../hooks/useTheme';
 
 const LANGUAGES = [
   { code: 'en', label: 'English' },
@@ -20,10 +24,21 @@ const LANGUAGES = [
   { code: 'hi', label: 'हिन्दी (Hindi)' },
 ];
 
+const SINGLE_SETTINGS = [
+  'System Settings',
+  'Stock Settings',
+  'Buying Settings',
+  'Selling Settings',
+  'Manufacturing Settings',
+  'Accounts Settings',
+  'Global Defaults',
+];
+
 export default function MoreSettingsPage() {
   const { t, i18n } = useTranslation();
   const { user, company, signOut } = useAuth();
   const isOnline = useOnlineStatus();
+  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
   const [installPrompt, setInstallPrompt] = useState(null);
@@ -51,12 +66,11 @@ export default function MoreSettingsPage() {
   const targetLabel =
     import.meta.env.VITE_API_BASE_URL ||
     import.meta.env.VITE_ERPNEXT_PROXY_TARGET ||
-    'Vite Dev Proxy (/api)';
+    'Same-origin Proxy (/api)';
 
   return (
-    <AppShell title={t('nav.more')}>
+    <AppShell title="Settings & Preferences" activeModule="settings">
       <div className="stack-md">
-        {/* User Profile Card */}
         <div className="erp-card erp-card-amber">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div
@@ -64,7 +78,7 @@ export default function MoreSettingsPage() {
                 width: 46,
                 height: 46,
                 borderRadius: '50%',
-                background: 'var(--akuren-maroon-soft)',
+                background: 'var(--akuren-maroon-tint)',
                 color: 'var(--akuren-maroon)',
                 display: 'flex',
                 alignItems: 'center',
@@ -85,7 +99,28 @@ export default function MoreSettingsPage() {
           </div>
         </div>
 
-        {/* Navigation Links */}
+        {/* ERPNext Single Settings */}
+        <div className="erp-card stack-sm">
+          <div className="section-header">
+            <h2 className="section-title">ERPNext Settings</h2>
+          </div>
+          <div className="grid-auto">
+            {SINGLE_SETTINGS.map((dt) => (
+              <button
+                key={dt}
+                type="button"
+                className="btn btn-outline btn-sm"
+                style={{ justifyContent: 'flex-start' }}
+                onClick={() => navigate(`/settings/${encodeURIComponent(dt)}`)}
+              >
+                <Settings size={15} color="var(--akuren-maroon)" />
+                <span>{dt}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Quick Links & PWA */}
         <div className="erp-card stack-sm">
           <button
             type="button"
@@ -93,7 +128,7 @@ export default function MoreSettingsPage() {
             style={{ justifyContent: 'flex-start' }}
             onClick={() => navigate('/warehouses')}
           >
-            <Boxes size={18} color="#9B2C2C" />
+            <Boxes size={18} color="var(--akuren-maroon)" />
             <span>{t('warehouses.title')}</span>
           </button>
 
@@ -103,8 +138,18 @@ export default function MoreSettingsPage() {
             style={{ justifyContent: 'flex-start' }}
             onClick={() => navigate('/reports')}
           >
-            <BarChart3 size={18} color="#9B2C2C" />
+            <BarChart3 size={18} color="var(--akuren-maroon)" />
             <span>{t('reports.title')}</span>
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-outline btn-block"
+            style={{ justifyContent: 'flex-start' }}
+            onClick={toggleTheme}
+          >
+            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+            <span>{theme === 'dark' ? 'Switch to Light Desk Theme' : 'Switch to Dark Desk Theme'}</span>
           </button>
 
           {installPrompt && (
@@ -123,7 +168,7 @@ export default function MoreSettingsPage() {
         {/* Language */}
         <div className="erp-card">
           <div className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Globe size={16} color="#9B2C2C" />
+            <Globe size={16} color="var(--akuren-maroon)" />
             {t('settings.language')}
           </div>
           <select
@@ -143,7 +188,7 @@ export default function MoreSettingsPage() {
           </select>
         </div>
 
-        {/* Connection Status */}
+        {/* Connection */}
         <div className="erp-card stack-sm" style={{ fontSize: 13 }}>
           <div className="row-between">
             <span style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--text-secondary)' }}>

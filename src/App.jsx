@@ -3,6 +3,9 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
+import ModuleHomePage from './pages/ModuleHomePage';
+import DocListPage from './pages/DocListPage';
+import DocFormPage from './pages/DocFormPage';
 import PartsPage from './pages/PartsPage';
 import NewPartPage from './pages/NewPartPage';
 import PartDetailPage from './pages/PartDetailPage';
@@ -47,102 +50,22 @@ function PublicOnlyRoute({ children }) {
 function AppRoutes() {
   return (
     <Routes>
-      <Route
-        path="/login"
-        element={
-          <PublicOnlyRoute>
-            <LoginPage />
-          </PublicOnlyRoute>
-        }
-      />
-      <Route
-        path="/"
-        element={
-          <ProtectedRoute>
-            <DashboardPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/parts"
-        element={
-          <ProtectedRoute>
-            <PartsPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/parts/new"
-        element={
-          <ProtectedRoute>
-            <NewPartPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/parts/:itemCode"
-        element={
-          <ProtectedRoute>
-            <PartDetailPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/scan"
-        element={
-          <ProtectedRoute>
-            <ScanPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/stock"
-        element={
-          <ProtectedRoute>
-            <StockHubPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/stock/entry"
-        element={
-          <ProtectedRoute>
-            <StockEntryPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/stock/count"
-        element={
-          <ProtectedRoute>
-            <StockCountPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/warehouses"
-        element={
-          <ProtectedRoute>
-            <WarehousesPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/reports"
-        element={
-          <ProtectedRoute>
-            <ReportsPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/more"
-        element={
-          <ProtectedRoute>
-            <MoreSettingsPage />
-          </ProtectedRoute>
-        }
-      />
+      <Route path="/login" element={<PublicOnlyRoute><LoginPage /></PublicOnlyRoute>} />
+      <Route path="/" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
+      <Route path="/module/:moduleId" element={<ProtectedRoute><ModuleHomePage /></ProtectedRoute>} />
+      <Route path="/doctype/:doctype" element={<ProtectedRoute><DocListPage /></ProtectedRoute>} />
+      <Route path="/doctype/:doctype/:name" element={<ProtectedRoute><DocFormPage /></ProtectedRoute>} />
+      <Route path="/settings/:doctype" element={<ProtectedRoute><DocFormPage isSingleMode /></ProtectedRoute>} />
+      <Route path="/parts" element={<ProtectedRoute><PartsPage /></ProtectedRoute>} />
+      <Route path="/parts/new" element={<ProtectedRoute><NewPartPage /></ProtectedRoute>} />
+      <Route path="/parts/:itemCode" element={<ProtectedRoute><PartDetailPage /></ProtectedRoute>} />
+      <Route path="/scan" element={<ProtectedRoute><ScanPage /></ProtectedRoute>} />
+      <Route path="/stock" element={<ProtectedRoute><StockHubPage /></ProtectedRoute>} />
+      <Route path="/stock/entry" element={<ProtectedRoute><StockEntryPage /></ProtectedRoute>} />
+      <Route path="/stock/count" element={<ProtectedRoute><StockCountPage /></ProtectedRoute>} />
+      <Route path="/warehouses" element={<ProtectedRoute><WarehousesPage /></ProtectedRoute>} />
+      <Route path="/reports" element={<ProtectedRoute><ReportsPage /></ProtectedRoute>} />
+      <Route path="/more" element={<ProtectedRoute><MoreSettingsPage /></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

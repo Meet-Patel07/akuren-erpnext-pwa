@@ -1,0 +1,603 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { Camera, Check, Plus, Save, Search, Trash2, XCircle } from 'lucide-react';
+import AppShell from '../components/AppShell';
+import LinkPickerModal from '../components/LinkPickerModal';
+import {
+  cancelDoc,
+  deleteDoc,
+  getDoc,
+  getDocAttachments,
+  getDocTypeMeta,
+  saveDoc,
+  submitDoc,
+  uploadDocFile,
+} from '../api/doctype';
+import { resolveFileUrl } from '../api/client';
+import { docStatusBadge, getTodayIso } from '../utils/formatters';
+import { compressImageFile, isImageUrl } from '../utils/image';
+import { useAuth } from '../hooks/useAuth';
+import { useTranslation } from 'react-i18next';
+
+const SKIP_FIELDTYPES = new Set([
+  'Section Break',
+  'Column Break',
+  'Tab Break',
+  'HTML',
+  'Button',
+  'Fold',
+  'Heading',
+  'Read Only',
+]);
+
+function isFieldEditable(field, isSubmitted) {
+  if (isSubmitted && !field.allow_on_submit) return false;
+  if (field.read_only || field.hidden) return false;
+  return true;
+}
+
+export default function DocFormPage({ isSingleMode = false }) {
+  const { doctype: rawDoctype, name: rawName } = useParams();
+  const doctype = decodeURIComponent(rawDoctype || '');
+  const docName = isSingleMode ? doctype : decodeURIComponent(rawName || '');
+  const isNew = !isSingleMode && docName === 'new';
+
+  const { company } = useAuth();
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+
+  const [meta, setMeta] = useState(null);
+  const [childMetas, setChildMetas] = useState({});
+  const [doc, setDoc] = useState({});
+  const [attachments, setAttachments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [showAllFields, setShowAllFields] = useState(false);
+
+  const [linkModal, setLinkModal] = useState({
+    open: false,
+    targetDoctype: '',
+    label: '',
+    onPick: null,
+  });
+
+  const loadForm = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const { meta: dtMeta, childMetas: cMetas } = await getDocTypeMeta(doctype);
+      setMeta(dtMeta);
+      setChildMetas(cMetas || {});
+
+      if (isNew) {
+        const initial = { doctype };
+        (dtMeta?.fields || []).forEach((f) => {
+          if (f.default === 'Today') initial[f.fieldname] = getTodayIso();
+          else if (f.default !== undefined && f.default !== null && f.default !== '') {
+            initial[f.fieldname] = f.fieldtype === 'Check' ? Number(f.default) : f.default;
+          }
+          if (f.fieldname === 'company' && company?.name && !initial.company) {
+            initial.company = company.name;
+          }
+        });
+        setDoc(initial);
+        setAttachments([]);
+      } else {
+        const loaded = await getDoc(doctype, docName);
+        setDoc(loaded || {});
+        if (!dtMeta?.issingle) {
+          const files = await getDocAttachments(doctype, docName).catch(() => []);
+          setAttachments(files);
+        }
+      }
+    } catch (err) {
+      setError(err?.message || `Failed to load ${doctype}`);
+    } finally {
+      setLoading(false);
+    }
+  }, [doctype, docName, isNew, company]);
+
+  useEffect(() => {
+    loadForm();
+  }, [loadForm]);
+
+  const isSingle = Boolean(meta?.issingle || isSingleMode);
+  const isSubmitted = Number(doc?.docstatus) === 1;
+  const isCancelled = Number(doc?.docstatus) === 2;
+
+  const visibleFields = useMemo(() => {
+    const all = (meta?.fields || []).filter(
+      (f) => !SKIP_FIELDTYPES.has(f.fieldtype) && !f.hidden
+    );
+    if (showAllFields || isSingle) return all;
+
+    return all.filter((f) => {
+      const hasVal =
+        doc[f.fieldname] !== undefined &&
+        doc[f.fieldname] !== null &&
+        doc[f.fieldname] !== '';
+      return (
+        f.reqd ||
+        f.in_list_view ||
+        f.fieldtype === 'Table' ||
+        hasVal ||
+        ['naming_series', 'title', 'company', 'posting_date', 'transaction_date', 'status'].includes(
+          f.fieldname
+        )
+      );
+    });
+  }, [meta, doc, showAllFields, isSingle]);
+
+  const setField = (fieldname, value) => {
+    setDoc((prev) => ({ ...prev, [fieldname]: value }));
+  };
+
+  const handleSave = async () => {
+    setError('');
+    setSuccess('');
+    setSaving(true);
+    try {
+      const saved = await saveDoc(doctype, doc, { isNew, isSingle });
+      setDoc(saved);
+      setSuccess(isSingle ? `${doctype} settings saved.` : `Saved ${saved.name}`);
+      if (isNew && saved?.name) {
+        navigate(`/doctype/${encodeURIComponent(doctype)}/${encodeURIComponent(saved.name)}`, {
+          replace: true,
+        });
+      }
+    } catch (err) {
+      setError(err?.message || 'Save failed');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSubmit = async () => {
+    setError('');
+    setSuccess('');
+    setSaving(true);
+    try {
+      const saved = isNew || !doc.name ? await saveDoc(doctype, doc, { isNew: true }) : await saveDoc(doctype, doc, { isNew: false });
+      const submitted = await submitDoc(saved);
+      setDoc(submitted);
+      setSuccess(`Submitted ${submitted.name}`);
+    } catch (err) {
+      setError(err?.message || 'Submit failed');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCancel = async () => {
+    if (!window.confirm(`Cancel ${doctype} ${doc.name}?`)) return;
+    setError('');
+    setSaving(true);
+    try {
+      await cancelDoc(doctype, doc.name);
+      await loadForm();
+      setSuccess(`Cancelled ${doc.name}`);
+    } catch (err) {
+      setError(err?.message || 'Cancel failed');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!window.confirm(`Delete ${doctype} ${doc.name}?`)) return;
+    setError('');
+    setSaving(true);
+    try {
+      await deleteDoc(doctype, doc.name);
+      navigate(`/doctype/${encodeURIComponent(doctype)}`, { replace: true });
+    } catch (err) {
+      setError(err?.message || 'Delete failed');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAttachFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !doc.name) return;
+    setSaving(true);
+    setError('');
+    try {
+      const prepared = file.type.startsWith('image/') ? await compressImageFile(file) : file;
+      await uploadDocFile(doctype, doc.name, prepared, false);
+      const files = await getDocAttachments(doctype, doc.name);
+      setAttachments(files);
+      setSuccess('Attachment uploaded.');
+    } catch (err) {
+      setError(err?.message || 'Upload failed');
+    } finally {
+      setSaving(false);
+      e.target.value = '';
+    }
+  };
+
+  const addChildRow = (tableField) => {
+    const existing = Array.isArray(doc[tableField.fieldname]) ? doc[tableField.fieldname] : [];
+    setField(tableField.fieldname, [...existing, { doctype: tableField.options }]);
+  };
+
+  const updateChildCell = (tableFieldname, rowIdx, cellName, val) => {
+    const rows = Array.isArray(doc[tableFieldname]) ? [...doc[tableFieldname]] : [];
+    rows[rowIdx] = { ...rows[rowIdx], [cellName]: val };
+    setField(tableFieldname, rows);
+  };
+
+  const removeChildRow = (tableFieldname, rowIdx) => {
+    const rows = Array.isArray(doc[tableFieldname]) ? doc[tableFieldname] : [];
+    setField(
+      tableFieldname,
+      rows.filter((_, idx) => idx !== rowIdx)
+    );
+  };
+
+  const renderFieldInput = (field, value, onChange, disabled) => {
+    if (field.fieldtype === 'Check') {
+      return (
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', minHeight: 34 }}>
+          <input
+            type="checkbox"
+            checked={Boolean(Number(value))}
+            disabled={disabled}
+            onChange={(e) => onChange(e.target.checked ? 1 : 0)}
+            style={{ width: 18, height: 18 }}
+          />
+          <span style={{ fontSize: 13.5, fontWeight: 500 }}>{field.label || field.fieldname}</span>
+        </label>
+      );
+    }
+
+    if (field.fieldtype === 'Select') {
+      const opts = String(field.options || '')
+        .split('\n')
+        .map((o) => o.trim())
+        .filter(Boolean);
+      return (
+        <select
+          className="form-select"
+          value={value ?? ''}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.value)}
+        >
+          <option value="">Select...</option>
+          {opts.map((o) => (
+            <option key={o} value={o}>
+              {o}
+            </option>
+          ))}
+        </select>
+      );
+    }
+
+    if (field.fieldtype === 'Link') {
+      return (
+        <div style={{ display: 'flex', gap: 6 }}>
+          <input
+            type="text"
+            className="form-input"
+            value={value ?? ''}
+            disabled={disabled}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder={`Select ${field.options}...`}
+          />
+          {!disabled && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ width: 42, padding: 0, flexShrink: 0 }}
+              onClick={() =>
+                setLinkModal({
+                  open: true,
+                  targetDoctype: field.options,
+                  label: field.label || field.fieldname,
+                  onPick: (picked) => onChange(picked),
+                })
+              }
+              title={`Search ${field.options}`}
+            >
+              <Search size={16} />
+            </button>
+          )}
+        </div>
+      );
+    }
+
+    if (['Int', 'Float', 'Currency', 'Percent'].includes(field.fieldtype)) {
+      return (
+        <input
+          type="number"
+          step={field.fieldtype === 'Int' ? '1' : 'any'}
+          className="form-input"
+          value={value ?? ''}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      );
+    }
+
+    if (field.fieldtype === 'Date') {
+      return (
+        <input
+          type="date"
+          className="form-input"
+          value={value ?? ''}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      );
+    }
+
+    if (['Small Text', 'Text', 'Long Text', 'Text Editor', 'Code'].includes(field.fieldtype)) {
+      return (
+        <textarea
+          rows={2}
+          className="form-textarea"
+          value={value ?? ''}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      );
+    }
+
+    return (
+      <input
+        type="text"
+        className="form-input"
+        value={value ?? ''}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    );
+  };
+
+  const badge = meta?.is_submittable && !isNew ? docStatusBadge(doc.docstatus) : null;
+
+  return (
+    <AppShell
+      title={isSingle ? doctype : isNew ? `New ${doctype}` : doc.name || doctype}
+      subtitle={doctype}
+      showBack
+    >
+      {loading ? (
+        <div className="center-state">
+          <div className="spinner" />
+        </div>
+      ) : (
+        <div className="stack-md">
+          {error && <div className="banner banner-danger">{error}</div>}
+          {success && <div className="banner banner-success">{success}</div>}
+
+          {/* Action Toolbar */}
+          <div className="erp-card erp-card-amber row-between" style={{ flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <strong style={{ fontSize: 15 }}>
+                {isSingle ? doctype : isNew ? `New ${doctype}` : doc.name}
+              </strong>
+              {badge && <span className={`badge ${badge.className}`}>{t(badge.labelKey)}</span>}
+              {!isSingle && isNew && <span className="badge badge-warning">Not Saved</span>}
+            </div>
+
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {!isSingle && (
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => setShowAllFields((v) => !v)}
+                >
+                  {showAllFields ? 'Compact Fields' : 'All Fields'}
+                </button>
+              )}
+
+              {!isSubmitted && !isCancelled && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={saving}
+                  onClick={handleSave}
+                >
+                  <Save size={15} />
+                  <span>{saving ? 'Saving...' : 'Save'}</span>
+                </button>
+              )}
+
+              {meta?.is_submittable && !isSubmitted && !isCancelled && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={saving}
+                  onClick={handleSubmit}
+                >
+                  <Check size={15} />
+                  <span>Submit</span>
+                </button>
+              )}
+
+              {meta?.is_submittable && isSubmitted && (
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  disabled={saving}
+                  onClick={handleCancel}
+                >
+                  <XCircle size={15} />
+                  <span>Cancel</span>
+                </button>
+              )}
+
+              {!isSingle && !isNew && !isSubmitted && (
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  disabled={saving}
+                  onClick={handleDelete}
+                >
+                  <Trash2 size={15} />
+                  <span>Delete</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Dynamic Fields */}
+          <div className="erp-card">
+            {visibleFields.map((field) => {
+              const disabled = !isFieldEditable(field, isSubmitted || isCancelled);
+
+              if (field.fieldtype === 'Table') {
+                const cMeta = childMetas[field.options];
+                const childFields = (cMeta?.fields || [])
+                  .filter(
+                    (cf) =>
+                      !SKIP_FIELDTYPES.has(cf.fieldtype) &&
+                      !cf.hidden &&
+                      (cf.in_list_view || cf.reqd)
+                  )
+                  .slice(0, 6);
+                const rows = Array.isArray(doc[field.fieldname]) ? doc[field.fieldname] : [];
+
+                return (
+                  <div
+                    key={field.fieldname}
+                    style={{
+                      marginTop: 14,
+                      marginBottom: 14,
+                      paddingTop: 12,
+                      borderTop: '1px solid var(--border-color)',
+                    }}
+                  >
+                    <div className="section-header">
+                      <strong className="form-label">{field.label || field.fieldname}</strong>
+                      {!disabled && (
+                        <button
+                          type="button"
+                          className="btn btn-amber btn-sm"
+                          onClick={() => addChildRow(field)}
+                        >
+                          <Plus size={14} /> Add Row
+                        </button>
+                      )}
+                    </div>
+
+                    {rows.length === 0 ? (
+                      <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>No rows</div>
+                    ) : (
+                      <div className="stack-sm">
+                        {rows.map((r, rIdx) => (
+                          <div key={r.name || rIdx} className="child-row-card">
+                            <div className="row-between" style={{ marginBottom: 8 }}>
+                              <span style={{ fontSize: 12, fontWeight: 700 }}>Row #{rIdx + 1}</span>
+                              {!disabled && (
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary btn-sm"
+                                  style={{ minHeight: 28, padding: '0 8px' }}
+                                  onClick={() => removeChildRow(field.fieldname, rIdx)}
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                              )}
+                            </div>
+                            <div className="grid-2">
+                              {childFields.map((cf) => (
+                                <div key={cf.fieldname}>
+                                  {cf.fieldtype !== 'Check' && (
+                                    <label className="form-label" style={{ fontSize: 11.5 }}>
+                                      {cf.label || cf.fieldname}
+                                    </label>
+                                  )}
+                                  {renderFieldInput(
+                                    cf,
+                                    r[cf.fieldname],
+                                    (val) => updateChildCell(field.fieldname, rIdx, cf.fieldname, val),
+                                    disabled || Boolean(cf.read_only)
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+
+              return (
+                <div key={field.fieldname} className="form-group">
+                  {field.fieldtype !== 'Check' && (
+                    <label className="form-label">
+                      {field.label || field.fieldname}
+                      {field.reqd ? ' *' : ''}
+                    </label>
+                  )}
+                  {renderFieldInput(
+                    field,
+                    doc[field.fieldname],
+                    (val) => setField(field.fieldname, val),
+                    disabled
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Attachments */}
+          {!isSingle && !isNew && doc.name && (
+            <div className="erp-card">
+              <div className="section-header">
+                <h2 className="section-title">Attachments ({attachments.length})</h2>
+                <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer' }}>
+                  <Camera size={15} />
+                  <span>Upload File / Photo</span>
+                  <input type="file" style={{ display: 'none' }} onChange={handleAttachFile} />
+                </label>
+              </div>
+              {attachments.length === 0 ? (
+                <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>No attachments yet.</div>
+              ) : (
+                <div className="stack-sm">
+                  {attachments.map((f) => (
+                    <a
+                      key={f.name}
+                      href={resolveFileUrl(f.file_url)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="erp-card"
+                      style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 10 }}
+                    >
+                      {isImageUrl(f.file_url || f.file_name) && (
+                        <img
+                          src={resolveFileUrl(f.file_url)}
+                          alt={f.file_name}
+                          style={{ width: 40, height: 40, borderRadius: 6, objectFit: 'cover' }}
+                        />
+                      )}
+                      <span style={{ fontSize: 13, fontWeight: 600 }}>{f.file_name}</span>
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      <LinkPickerModal
+        isOpen={linkModal.open}
+        targetDoctype={linkModal.targetDoctype}
+        label={linkModal.label}
+        onClose={() => setLinkModal((prev) => ({ ...prev, open: false }))}
+        onSelect={(val) => {
+          linkModal.onPick?.(val);
+          setLinkModal((prev) => ({ ...prev, open: false }));
+        }}
+      />
+    </AppShell>
+  );
+}

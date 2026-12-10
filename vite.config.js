@@ -4,20 +4,26 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
-  const proxyTarget = env.VITE_ERPNEXT_PROXY_TARGET || 'https://next.akuren.cloud';
+  const proxyTarget = env.VITE_ERPNEXT_PROXY_TARGET || 'http://localhost:18081';
 
   return {
     plugins: [
       react(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icons/akuren-icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'],
+        includeAssets: [
+          'icons/akuren-icon.png',
+          'icons/akuren-logo.png',
+          'icons/akuren-icon.svg',
+          'icons/icon-192.png',
+          'icons/icon-512.png',
+        ],
         manifest: {
-          name: 'Akuren ERPNext Mobile',
+          name: 'Akuren ERP',
           short_name: 'Akuren ERP',
-          description: 'Mobile Inventory, Parts, Barcode & Warehouse PWA for Akuren Crane Manufacturing ERPNext',
-          theme_color: '#9B2C2C',
-          background_color: '#F4F5F6',
+          description: 'Full Mobile & Desk ERPNext PWA for Akuren Crane Manufacturing',
+          theme_color: '#9c2f2a',
+          background_color: '#f4f5f6',
           display: 'standalone',
           orientation: 'portrait',
           scope: '/',
@@ -52,7 +58,7 @@ export default defineConfig(({ mode }) => {
               options: {
                 cacheName: 'erpnext-files-cache',
                 expiration: {
-                  maxEntries: 120,
+                  maxEntries: 150,
                   maxAgeSeconds: 60 * 60 * 24 * 7,
                 },
               },

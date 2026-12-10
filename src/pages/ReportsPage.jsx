@@ -4,16 +4,28 @@ import { useTranslation } from 'react-i18next';
 import AppShell from '../components/AppShell';
 import { fetchWarehouseBins, fetchWarehouses } from '../api/warehouses';
 import { fetchLowStockItems, fetchStockLedger } from '../api/stock';
-import { formatQty } from '../utils/formatters';
+import { listDocs } from '../api/doctype';
+import { formatCurrency, formatQty } from '../utils/formatters';
+import { useAuth } from '../hooks/useAuth';
+
+const REPORT_TABS = [
+  { id: 'balance', labelKey: 'reports.stockBalance' },
+  { id: 'ledger', labelKey: 'reports.stockLedger' },
+  { id: 'low', labelKey: 'reports.lowStock' },
+  { id: 'gl', label: 'General Ledger' },
+  { id: 'so', label: 'Sales Orders' },
+  { id: 'po', label: 'Purchase Orders' },
+  { id: 'wo', label: 'Work Orders' },
+];
 
 export default function ReportsPage() {
   const { t } = useTranslation();
+  const { company } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  const initialTab = ['balance', 'ledger', 'low'].includes(searchParams.get('tab'))
-    ? searchParams.get('tab')
-    : 'balance';
+  const paramTab = searchParams.get('tab');
+  const initialTab = REPORT_TABS.some((x) => x.id === paramTab) ? paramTab : 'balance';
 
   const [tab, setTab] = useState(initialTab);
   const [warehouse, setWarehouse] = useState('ALL');
@@ -39,8 +51,29 @@ export default function ReportsPage() {
           data = await fetchWarehouseBins(warehouse);
         } else if (tab === 'ledger') {
           data = await fetchStockLedger({ warehouse, limit: 50 });
-        } else {
+        } else if (tab === 'low') {
           data = await fetchLowStockItems(50);
+        } else if (tab === 'gl') {
+          data = await listDocs('GL Entry', {
+            fields: ['name', 'posting_date', 'account', 'debit', 'credit', 'voucher_type', 'voucher_no'],
+            filters: [['is_cancelled', '=', 0]],
+            limit: 50,
+          });
+        } else if (tab === 'so') {
+          data = await listDocs('Sales Order', {
+            fields: ['name', 'customer', 'transaction_date', 'grand_total', 'status', 'docstatus'],
+            limit: 50,
+          });
+        } else if (tab === 'po') {
+          data = await listDocs('Purchase Order', {
+            fields: ['name', 'supplier', 'transaction_date', 'grand_total', 'status', 'docstatus'],
+            limit: 50,
+          });
+        } else if (tab === 'wo') {
+          data = await listDocs('Work Order', {
+            fields: ['name', 'production_item', 'qty', 'produced_qty', 'status', 'docstatus'],
+            limit: 50,
+          });
         }
         if (active) setRows(data);
       } catch (err) {
@@ -55,34 +88,25 @@ export default function ReportsPage() {
     };
   }, [tab, warehouse, t]);
 
+  const currency = company?.default_currency || 'INR';
+
   return (
-    <AppShell title={t('reports.title')} showBack>
+    <AppShell title={t('reports.title')} activeModule="reports" showBack>
       <div className="stack-md">
-        <div className="tabs">
-          <button
-            type="button"
-            className={`tab-btn ${tab === 'balance' ? 'active' : ''}`}
-            onClick={() => setTab('balance')}
-          >
-            {t('reports.stockBalance')}
-          </button>
-          <button
-            type="button"
-            className={`tab-btn ${tab === 'ledger' ? 'active' : ''}`}
-            onClick={() => setTab('ledger')}
-          >
-            {t('reports.stockLedger')}
-          </button>
-          <button
-            type="button"
-            className={`tab-btn ${tab === 'low' ? 'active' : ''}`}
-            onClick={() => setTab('low')}
-          >
-            {t('reports.lowStock')}
-          </button>
+        <div className="chip-row">
+          {REPORT_TABS.map((rt) => (
+            <button
+              key={rt.id}
+              type="button"
+              className={`chip ${tab === rt.id ? 'active' : ''}`}
+              onClick={() => setTab(rt.id)}
+            >
+              {rt.labelKey ? t(rt.labelKey) : rt.label}
+            </button>
+          ))}
         </div>
 
-        {tab !== 'low' && (
+        {(tab === 'balance' || tab === 'ledger') && (
           <div className="erp-card">
             <label className="form-label">{t('warehouses.warehouse')}</label>
             <select
@@ -110,61 +134,125 @@ export default function ReportsPage() {
           <div className="erp-card center-state">{t('common.noRecords')}</div>
         ) : (
           <div className="stack-sm">
-            {rows.map((r) => (
-              <button
-                key={r.name}
-                type="button"
-                className="erp-card"
-                onClick={() => navigate(`/parts/${encodeURIComponent(r.item_code)}`)}
-                style={{ textAlign: 'left', cursor: 'pointer', width: '100%' }}
-              >
-                <div className="row-between">
-                  <strong>{r.item_code}</strong>
-                  {tab === 'ledger' ? (
-                    <span
-                      className={`badge ${
-                        Number(r.actual_qty) >= 0 ? 'badge-success' : 'badge-danger'
-                      }`}
-                    >
-                      {Number(r.actual_qty) > 0
-                        ? `+${formatQty(r.actual_qty)}`
-                        : formatQty(r.actual_qty)}{' '}
-                      {r.stock_uom || ''}
-                    </span>
-                  ) : (
-                    <span
-                      className={`badge ${
-                        Number(r.actual_qty) > 5
-                          ? 'badge-success'
-                          : Number(r.actual_qty) > 0
-                          ? 'badge-warning'
-                          : 'badge-danger'
-                      }`}
-                    >
-                      {formatQty(r.actual_qty)} {r.stock_uom || ''}
-                    </span>
-                  )}
-                </div>
-
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
-                  {r.warehouse}
-                </div>
-
-                {tab === 'ledger' && (
-                  <div
-                    className="row-between"
-                    style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}
+            {rows.map((r) => {
+              if (tab === 'gl') {
+                return (
+                  <button
+                    key={r.name}
+                    type="button"
+                    className="erp-card"
+                    style={{ textAlign: 'left', cursor: 'pointer', width: '100%' }}
+                    onClick={() =>
+                      navigate(`/doctype/${encodeURIComponent(r.voucher_type)}/${encodeURIComponent(r.voucher_no)}`)
+                    }
                   >
-                    <span>
-                      {r.voucher_type}: {r.voucher_no}
-                    </span>
-                    <span>
-                      Bal: {formatQty(r.qty_after_transaction)} · {r.posting_date}
-                    </span>
+                    <div className="row-between">
+                      <strong>{r.account}</strong>
+                      <span className="badge badge-neutral">{r.posting_date}</span>
+                    </div>
+                    <div className="row-between" style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 4 }}>
+                      <span>{r.voucher_type}: {r.voucher_no}</span>
+                      <span>
+                        Dr {formatCurrency(r.debit, currency)} · Cr {formatCurrency(r.credit, currency)}
+                      </span>
+                    </div>
+                  </button>
+                );
+              }
+
+              if (tab === 'so' || tab === 'po') {
+                const dt = tab === 'so' ? 'Sales Order' : 'Purchase Order';
+                return (
+                  <button
+                    key={r.name}
+                    type="button"
+                    className="erp-card"
+                    style={{ textAlign: 'left', cursor: 'pointer', width: '100%' }}
+                    onClick={() => navigate(`/doctype/${encodeURIComponent(dt)}/${encodeURIComponent(r.name)}`)}
+                  >
+                    <div className="row-between">
+                      <strong>{r.customer || r.supplier || r.name}</strong>
+                      <span className="badge badge-info">{r.status || 'Draft'}</span>
+                    </div>
+                    <div className="row-between" style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 4 }}>
+                      <span>{r.name} · {r.transaction_date}</span>
+                      <strong>{formatCurrency(r.grand_total, currency)}</strong>
+                    </div>
+                  </button>
+                );
+              }
+
+              if (tab === 'wo') {
+                return (
+                  <button
+                    key={r.name}
+                    type="button"
+                    className="erp-card"
+                    style={{ textAlign: 'left', cursor: 'pointer', width: '100%' }}
+                    onClick={() => navigate(`/doctype/Work%20Order/${encodeURIComponent(r.name)}`)}
+                  >
+                    <div className="row-between">
+                      <strong>{r.production_item}</strong>
+                      <span className="badge badge-warning">{r.status || 'Draft'}</span>
+                    </div>
+                    <div className="row-between" style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 4 }}>
+                      <span>{r.name}</span>
+                      <span>Produced: {formatQty(r.produced_qty)} / {formatQty(r.qty)}</span>
+                    </div>
+                  </button>
+                );
+              }
+
+              return (
+                <button
+                  key={r.name}
+                  type="button"
+                  className="erp-card"
+                  onClick={() => navigate(`/parts/${encodeURIComponent(r.item_code)}`)}
+                  style={{ textAlign: 'left', cursor: 'pointer', width: '100%' }}
+                >
+                  <div className="row-between">
+                    <strong>{r.item_code}</strong>
+                    {tab === 'ledger' ? (
+                      <span
+                        className={`badge ${
+                          Number(r.actual_qty) >= 0 ? 'badge-success' : 'badge-danger'
+                        }`}
+                      >
+                        {Number(r.actual_qty) > 0
+                          ? `+${formatQty(r.actual_qty)}`
+                          : formatQty(r.actual_qty)}{' '}
+                        {r.stock_uom || ''}
+                      </span>
+                    ) : (
+                      <span
+                        className={`badge ${
+                          Number(r.actual_qty) > 5
+                            ? 'badge-success'
+                            : Number(r.actual_qty) > 0
+                            ? 'badge-warning'
+                            : 'badge-danger'
+                        }`}
+                      >
+                        {formatQty(r.actual_qty)} {r.stock_uom || ''}
+                      </span>
+                    )}
                   </div>
-                )}
-              </button>
-            ))}
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
+                    {r.warehouse}
+                  </div>
+                  {tab === 'ledger' && (
+                    <div
+                      className="row-between"
+                      style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}
+                    >
+                      <span>{r.voucher_type}: {r.voucher_no}</span>
+                      <span>Bal: {formatQty(r.qty_after_transaction)} · {r.posting_date}</span>
+                    </div>
+                  )}
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
