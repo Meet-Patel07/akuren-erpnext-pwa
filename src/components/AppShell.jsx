@@ -28,6 +28,7 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useTheme } from '../hooks/useTheme';
 import { ERP_MODULES } from '../config/erpModules';
 import { resolveFileUrl } from '../api/client';
+import { isSandboxMode } from '../api/sandboxStore';
 import GlobalSearchModal from './GlobalSearchModal';
 
 const LANGUAGES = [
@@ -237,6 +238,14 @@ export default function AppShell({ title, subtitle, showBack = false, activeModu
           </div>
 
           <div className="header-actions">
+            {isSandboxMode() && (
+              <span
+                className="badge badge-warning"
+                title="Changes stay inside this PWA only. Live ERPNext server is read-only."
+              >
+                PWA Sandbox
+              </span>
+            )}
             <button
               type="button"
               className="awesomebar-trigger"

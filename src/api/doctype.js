@@ -1,4 +1,15 @@
 import { apiRequest } from './client';
+import {
+  cancelSandboxDoc,
+  deleteSandboxDoc,
+  getSandboxDoc,
+  isSandboxMode,
+  mergeSandboxFiles,
+  mergeSandboxList,
+  saveSandboxDoc,
+  saveSandboxFile,
+  submitSandboxDoc,
+} from './sandboxStore';
 
 const metaCache = new Map();
 
@@ -76,11 +87,32 @@ export async function listDocs(doctype, { fields, search = '', filters = [], sta
   }
 
   const res = await apiRequest(`/api/resource/${encodeURIComponent(doctype)}`, { params });
-  return res?.data || [];
+  const remoteRows = res?.data || [];
+  if (!isSandboxMode()) return remoteRows;
+
+  const merged = mergeSandboxList(doctype, remoteRows);
+  if (!trimmed) return merged;
+  const q = trimmed.toLowerCase();
+  return merged.filter((r) =>
+    Object.values(r).some((v) => v !== null && v !== undefined && String(v).toLowerCase().includes(q))
+  );
 }
 
 export async function getDoc(doctype, name) {
   const target = name || doctype;
+  if (isSandboxMode()) {
+    const localOnly = getSandboxDoc(doctype, target, null);
+    try {
+      const res = await apiRequest(
+        `/api/resource/${encodeURIComponent(doctype)}/${encodeURIComponent(target)}`
+      );
+      return getSandboxDoc(doctype, target, res?.data || null);
+    } catch (err) {
+      if (localOnly) return localOnly;
+      throw err;
+    }
+  }
+
   const res = await apiRequest(
     `/api/resource/${encodeURIComponent(doctype)}/${encodeURIComponent(target)}`
   );
@@ -88,6 +120,10 @@ export async function getDoc(doctype, name) {
 }
 
 export async function saveDoc(doctype, doc, { isNew = false, isSingle = false } = {}) {
+  if (isSandboxMode()) {
+    return saveSandboxDoc(doctype, doc, { isNew, isSingle });
+  }
+
   if (isSingle) {
     const res = await apiRequest(
       `/api/resource/${encodeURIComponent(doctype)}/${encodeURIComponent(doctype)}`,
@@ -112,6 +148,10 @@ export async function saveDoc(doctype, doc, { isNew = false, isSingle = false } 
 }
 
 export async function submitDoc(doc) {
+  if (isSandboxMode()) {
+    return submitSandboxDoc(doc.doctype || 'Document', doc);
+  }
+
   const res = await apiRequest('/api/method/frappe.client.submit', {
     method: 'POST',
     body: { doc },
@@ -120,6 +160,11 @@ export async function submitDoc(doc) {
 }
 
 export async function cancelDoc(doctype, name) {
+  if (isSandboxMode()) {
+    const current = await getDoc(doctype, name).catch(() => ({}));
+    return cancelSandboxDoc(doctype, name, current || {});
+  }
+
   const res = await apiRequest('/api/method/frappe.client.cancel', {
     method: 'POST',
     body: { doctype, name },
@@ -128,6 +173,11 @@ export async function cancelDoc(doctype, name) {
 }
 
 export async function deleteDoc(doctype, name) {
+  if (isSandboxMode()) {
+    deleteSandboxDoc(doctype, name);
+    return { message: 'ok' };
+  }
+
   return apiRequest(
     `/api/resource/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`,
     { method: 'DELETE' }
@@ -145,10 +195,17 @@ export async function searchLinkOptions(doctype, txt = '', filters = undefined) 
         filters: filters || undefined,
       },
     });
-    return (res?.message || res?.results || []).map((r) => ({
+    const remoteOpts = (res?.message || res?.results || []).map((r) => ({
       value: r.value || r.name,
       description: r.description || '',
     }));
+    if (!isSandboxMode()) return remoteOpts;
+
+    const merged = mergeSandboxList(doctype, []);
+    const localMatches = merged
+      .filter((d) => !txt || String(d.name || '').toLowerCase().includes(txt.toLowerCase()))
+      .map((d) => ({ value: d.name, description: 'PWA Local' }));
+    return [...localMatches, ...remoteOpts];
   } catch {
     const list = await listDocs(doctype, {
       fields: ['name'],
@@ -160,21 +217,31 @@ export async function searchLinkOptions(doctype, txt = '', filters = undefined) 
 }
 
 export async function getDocAttachments(doctype, name) {
-  const res = await apiRequest('/api/resource/File', {
-    params: {
-      fields: JSON.stringify(['name', 'file_name', 'file_url', 'is_private', 'creation']),
-      filters: JSON.stringify([
-        ['attached_to_doctype', '=', doctype],
-        ['attached_to_name', '=', name],
-      ]),
-      order_by: 'creation desc',
-      limit_page_length: 40,
-    },
-  });
-  return res?.data || [];
+  let remote = [];
+  try {
+    const res = await apiRequest('/api/resource/File', {
+      params: {
+        fields: JSON.stringify(['name', 'file_name', 'file_url', 'is_private', 'creation']),
+        filters: JSON.stringify([
+          ['attached_to_doctype', '=', doctype],
+          ['attached_to_name', '=', name],
+        ]),
+        order_by: 'creation desc',
+        limit_page_length: 40,
+      },
+    });
+    remote = res?.data || [];
+  } catch {
+    remote = [];
+  }
+  return isSandboxMode() ? mergeSandboxFiles(doctype, name, remote) : remote;
 }
 
 export async function uploadDocFile(doctype, name, file, isPrivate = false) {
+  if (isSandboxMode()) {
+    return await saveSandboxFile(doctype, name, file);
+  }
+
   const formData = new FormData();
   formData.append('file', file, file.name || `attachment-${Date.now()}`);
   formData.append('doctype', doctype);

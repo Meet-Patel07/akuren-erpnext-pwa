@@ -1,4 +1,12 @@
 import { apiRequest } from './client';
+import {
+  isSandboxMode,
+  mergeSandboxBins,
+  mergeSandboxLedger,
+  mergeSandboxList,
+  saveSandboxDoc,
+  submitSandboxDoc,
+} from './sandboxStore';
 
 export async function fetchRecentStockEntries(limit = 20) {
   const res = await apiRequest('/api/resource/Stock Entry', {
@@ -18,7 +26,8 @@ export async function fetchRecentStockEntries(limit = 20) {
       limit_page_length: limit,
     },
   });
-  return res?.data || [];
+  const remote = res?.data || [];
+  return isSandboxMode() ? mergeSandboxList('Stock Entry', remote).slice(0, limit) : remote;
 }
 
 export async function createStockEntry({
@@ -41,16 +50,26 @@ export async function createStockEntry({
     remarks: remarks || undefined,
     items: items.map((line) => ({
       item_code: line.item_code,
+      stock_uom: line.stock_uom,
       qty: Number(line.qty),
       s_warehouse: line.s_warehouse || fromWarehouse || undefined,
       t_warehouse: line.t_warehouse || toWarehouse || undefined,
-      basic_rate: line.basic_rate !== '' && line.basic_rate !== undefined ? Number(line.basic_rate) : undefined,
+      basic_rate:
+        line.basic_rate !== '' && line.basic_rate !== undefined
+          ? Number(line.basic_rate)
+          : undefined,
       allow_zero_valuation_rate:
         stockEntryType === 'Material Receipt' && (!line.basic_rate || Number(line.basic_rate) === 0)
           ? 1
           : undefined,
     })),
   };
+
+  if (isSandboxMode()) {
+    return submit
+      ? submitSandboxDoc('Stock Entry', doc)
+      : saveSandboxDoc('Stock Entry', { ...doc, docstatus: 0 }, { isNew: true });
+  }
 
   const created = await apiRequest('/api/resource/Stock Entry', {
     method: 'POST',
@@ -83,6 +102,7 @@ export async function createStockReconciliation({
     set_warehouse: warehouse || undefined,
     items: items.map((line) => ({
       item_code: line.item_code,
+      stock_uom: line.stock_uom,
       warehouse: line.warehouse || warehouse,
       qty: Number(line.counted_qty),
       valuation_rate:
@@ -91,6 +111,12 @@ export async function createStockReconciliation({
           : undefined,
     })),
   };
+
+  if (isSandboxMode()) {
+    return submit
+      ? submitSandboxDoc('Stock Reconciliation', doc)
+      : saveSandboxDoc('Stock Reconciliation', { ...doc, docstatus: 0 }, { isNew: true });
+  }
 
   const created = await apiRequest('/api/resource/Stock Reconciliation', {
     method: 'POST',
@@ -132,7 +158,8 @@ export async function fetchStockLedger({ itemCode = '', warehouse = '', limit = 
       limit_page_length: limit,
     },
   });
-  return res?.data || [];
+  const remote = res?.data || [];
+  return isSandboxMode() ? mergeSandboxLedger(remote, { itemCode, warehouse }) : remote;
 }
 
 export async function fetchLowStockItems(limit = 50) {
@@ -152,5 +179,7 @@ export async function fetchLowStockItems(limit = 50) {
       limit_page_length: limit,
     },
   });
-  return res?.data || [];
+  const remote = res?.data || [];
+  if (!isSandboxMode()) return remote;
+  return mergeSandboxBins(remote).filter((b) => Number(b.actual_qty || 0) <= 5).slice(0, limit);
 }

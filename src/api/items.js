@@ -1,4 +1,13 @@
 import { apiRequest } from './client';
+import {
+  getSandboxDoc,
+  isSandboxMode,
+  mergeSandboxBins,
+  mergeSandboxFiles,
+  mergeSandboxList,
+  saveSandboxDoc,
+  saveSandboxFile,
+} from './sandboxStore';
 
 const ITEM_LIST_FIELDS = [
   'name',
@@ -38,7 +47,24 @@ export async function fetchItems({ search = '', itemGroup = '', limit = 40, star
   }
 
   const res = await apiRequest('/api/resource/Item', { params });
-  return res?.data || [];
+  const remote = res?.data || [];
+  if (!isSandboxMode()) return remote;
+
+  let merged = mergeSandboxList('Item', remote);
+  if (itemGroup && itemGroup !== 'ALL') {
+    merged = merged.filter((it) => it.item_group === itemGroup);
+  }
+  if (trimmed) {
+    const q = trimmed.toLowerCase();
+    merged = merged.filter(
+      (it) =>
+        String(it.item_code || '').toLowerCase().includes(q) ||
+        String(it.item_name || '').toLowerCase().includes(q) ||
+        String(it.description || '').toLowerCase().includes(q) ||
+        (it.barcodes || []).some((b) => String(b.barcode || '').toLowerCase().includes(q))
+    );
+  }
+  return merged;
 }
 
 export async function fetchItemGroups() {
@@ -49,7 +75,8 @@ export async function fetchItemGroups() {
       limit_page_length: 100,
     },
   });
-  return res?.data || [];
+  const remote = res?.data || [];
+  return isSandboxMode() ? mergeSandboxList('Item Group', remote) : remote;
 }
 
 export async function fetchUoms() {
@@ -65,11 +92,34 @@ export async function fetchUoms() {
 }
 
 export async function fetchItemDetail(itemCode) {
+  if (isSandboxMode()) {
+    const localOnly = getSandboxDoc('Item', itemCode, null);
+    try {
+      const res = await apiRequest(`/api/resource/Item/${encodeURIComponent(itemCode)}`);
+      return getSandboxDoc('Item', itemCode, res?.data || null);
+    } catch (err) {
+      if (localOnly) return localOnly;
+      throw err;
+    }
+  }
+
   const res = await apiRequest(`/api/resource/Item/${encodeURIComponent(itemCode)}`);
   return res?.data || null;
 }
 
 export async function createItem(payload) {
+  if (isSandboxMode()) {
+    return saveSandboxDoc(
+      'Item',
+      {
+        ...payload,
+        name: payload.item_code,
+        disabled: 0,
+      },
+      { isNew: true }
+    );
+  }
+
   const res = await apiRequest('/api/resource/Item', {
     method: 'POST',
     body: payload,
@@ -78,6 +128,11 @@ export async function createItem(payload) {
 }
 
 export async function updateItem(itemCode, payload) {
+  if (isSandboxMode()) {
+    const existing = await fetchItemDetail(itemCode).catch(() => ({ item_code: itemCode }));
+    return saveSandboxDoc('Item', { ...existing, ...payload, name: itemCode }, { isNew: false });
+  }
+
   const res = await apiRequest(`/api/resource/Item/${encodeURIComponent(itemCode)}`, {
     method: 'PUT',
     body: payload,
@@ -86,43 +141,59 @@ export async function updateItem(itemCode, payload) {
 }
 
 export async function fetchItemBins(itemCode) {
-  const res = await apiRequest('/api/resource/Bin', {
-    params: {
-      fields: JSON.stringify([
-        'name',
-        'item_code',
-        'warehouse',
-        'actual_qty',
-        'reserved_qty',
-        'ordered_qty',
-        'projected_qty',
-        'stock_uom',
-        'valuation_rate',
-      ]),
-      filters: JSON.stringify([['item_code', '=', itemCode]]),
-      order_by: 'actual_qty desc',
-      limit_page_length: 100,
-    },
-  });
-  return res?.data || [];
+  let remote = [];
+  try {
+    const res = await apiRequest('/api/resource/Bin', {
+      params: {
+        fields: JSON.stringify([
+          'name',
+          'item_code',
+          'warehouse',
+          'actual_qty',
+          'reserved_qty',
+          'ordered_qty',
+          'projected_qty',
+          'stock_uom',
+          'valuation_rate',
+        ]),
+        filters: JSON.stringify([['item_code', '=', itemCode]]),
+        order_by: 'actual_qty desc',
+        limit_page_length: 100,
+      },
+    });
+    remote = res?.data || [];
+  } catch {
+    remote = [];
+  }
+  return isSandboxMode() ? mergeSandboxBins(remote, { itemCode }) : remote;
 }
 
 export async function fetchItemAttachments(itemCode) {
-  const res = await apiRequest('/api/resource/File', {
-    params: {
-      fields: JSON.stringify(['name', 'file_name', 'file_url', 'is_private', 'creation']),
-      filters: JSON.stringify([
-        ['attached_to_doctype', '=', 'Item'],
-        ['attached_to_name', '=', itemCode],
-      ]),
-      order_by: 'creation desc',
-      limit_page_length: 50,
-    },
-  });
-  return res?.data || [];
+  let remote = [];
+  try {
+    const res = await apiRequest('/api/resource/File', {
+      params: {
+        fields: JSON.stringify(['name', 'file_name', 'file_url', 'is_private', 'creation']),
+        filters: JSON.stringify([
+          ['attached_to_doctype', '=', 'Item'],
+          ['attached_to_name', '=', itemCode],
+        ]),
+        order_by: 'creation desc',
+        limit_page_length: 50,
+      },
+    });
+    remote = res?.data || [];
+  } catch {
+    remote = [];
+  }
+  return isSandboxMode() ? mergeSandboxFiles('Item', itemCode, remote) : remote;
 }
 
 export async function uploadItemPhoto(itemCode, file, isPrivate = false) {
+  if (isSandboxMode()) {
+    return await saveSandboxFile('Item', itemCode, file);
+  }
+
   const formData = new FormData();
   formData.append('file', file, file.name || `part-${Date.now()}.jpg`);
   formData.append('doctype', 'Item');
@@ -141,7 +212,16 @@ export async function lookupItemByBarcode(barcode) {
   const code = String(barcode || '').trim();
   if (!code) return null;
 
-  // 1. Standard ERPNext barcode scan endpoint
+  if (isSandboxMode()) {
+    const localItems = mergeSandboxList('Item', []);
+    const localHit = localItems.find(
+      (it) =>
+        it.item_code === code ||
+        (it.barcodes || []).some((b) => String(b.barcode || '') === code)
+    );
+    if (localHit) return localHit;
+  }
+
   try {
     const scanRes = await apiRequest('/api/method/erpnext.stock.utils.scan_barcode', {
       params: { search_value: code },
@@ -150,14 +230,12 @@ export async function lookupItemByBarcode(barcode) {
       return await fetchItemDetail(scanRes.message.item_code);
     }
   } catch {
-    // Fallback to direct queries if method signature differs
+    // Fallback below
   }
 
-  // 2. Direct item_code exact match
   try {
     return await fetchItemDetail(code);
   } catch {
-    // 3. Fallback search by item_code / item_name
     const matches = await fetchItems({ search: code, limit: 5 });
     return matches[0] || null;
   }
@@ -171,7 +249,10 @@ export async function fetchTotalItemCount() {
         filters: JSON.stringify({ disabled: 0 }),
       },
     });
-    return Number(res?.message || 0);
+    const remoteCount = Number(res?.message || 0);
+    if (!isSandboxMode()) return remoteCount;
+    const localCreated = mergeSandboxList('Item', []);
+    return remoteCount + localCreated.length;
   } catch {
     return null;
   }

@@ -1,4 +1,13 @@
+import { isSandboxMode } from './sandboxStore';
+
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+
+const SANDBOX_ALLOWED_POST_PATHS = [
+  '/api/method/login',
+  '/api/method/logout',
+  '/api/method/frappe.core.doctype.user.user.send_login_link',
+  '/api/method/frappe.desk.search.search_link',
+];
 
 let cachedCsrfToken = null;
 
@@ -130,6 +139,13 @@ export async function apiRequest(path, options = {}) {
 
   const upperMethod = method.toUpperCase();
   if (upperMethod !== 'GET' && upperMethod !== 'HEAD') {
+    if (isSandboxMode() && !SANDBOX_ALLOWED_POST_PATHS.some((allowed) => path.startsWith(allowed))) {
+      throw new ApiError(
+        `Blocked write (${upperMethod} ${path}) in PWA Sandbox Mode to protect live ERPNext.`,
+        403,
+        null
+      );
+    }
     const token = await ensureCsrfToken();
     if (token) {
       finalHeaders['X-Frappe-CSRF-Token'] = token;

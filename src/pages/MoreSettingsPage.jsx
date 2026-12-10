@@ -17,6 +17,7 @@ import AppShell from '../components/AppShell';
 import { useAuth } from '../hooks/useAuth';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useTheme } from '../hooks/useTheme';
+import { getSandboxSummary, isSandboxMode, resetSandboxState } from '../api/sandboxStore';
 
 const LANGUAGES = [
   { code: 'en', label: 'English' },
@@ -42,6 +43,8 @@ export default function MoreSettingsPage() {
   const navigate = useNavigate();
 
   const [installPrompt, setInstallPrompt] = useState(null);
+  const [sandboxStats, setSandboxStats] = useState(() => getSandboxSummary());
+  const sandboxActive = isSandboxMode();
 
   useEffect(() => {
     const handler = (e) => {
@@ -188,7 +191,7 @@ export default function MoreSettingsPage() {
           </select>
         </div>
 
-        {/* Connection */}
+        {/* Connection & Sandbox Mode */}
         <div className="erp-card stack-sm" style={{ fontSize: 13 }}>
           <div className="row-between">
             <span style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--text-secondary)' }}>
@@ -200,6 +203,41 @@ export default function MoreSettingsPage() {
             </span>
           </div>
           <div style={{ color: 'var(--text-muted)', wordBreak: 'break-all' }}>{targetLabel}</div>
+
+          {sandboxActive && (
+            <div
+              style={{
+                marginTop: 6,
+                paddingTop: 10,
+                borderTop: '1px solid var(--border-color)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+              }}
+            >
+              <div className="row-between">
+                <strong>PWA Local Sandbox Mode</strong>
+                <span className="badge badge-warning">Safe · Zero Server Writes</span>
+              </div>
+              <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>
+                All Add / Edit / Update / Delete changes ({sandboxStats.changeCount} local edits) stay
+                inside this browser only. Live ERPNext is never modified.
+              </div>
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                onClick={() => {
+                  if (!window.confirm('Clear all local PWA edits and restore original ERPNext data?')) {
+                    return;
+                  }
+                  resetSandboxState();
+                  setSandboxStats(getSandboxSummary());
+                }}
+              >
+                Reset Local PWA Changes
+              </button>
+            </div>
+          )}
         </div>
 
         <button type="button" className="btn btn-primary btn-block" onClick={handleSignOut}>

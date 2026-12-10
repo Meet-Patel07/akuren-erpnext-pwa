@@ -1,4 +1,5 @@
 import { apiRequest } from './client';
+import { isSandboxMode, mergeSandboxBins, mergeSandboxList } from './sandboxStore';
 
 export async function fetchWarehouses({ includeGroups = true } = {}) {
   const filters = [['disabled', '=', 0]];
@@ -20,7 +21,8 @@ export async function fetchWarehouses({ includeGroups = true } = {}) {
       limit_page_length: 200,
     },
   });
-  return res?.data || [];
+  const remote = res?.data || [];
+  return isSandboxMode() ? mergeSandboxList('Warehouse', remote) : remote;
 }
 
 export async function fetchWarehouseBins(warehouse) {
@@ -46,5 +48,6 @@ export async function fetchWarehouseBins(warehouse) {
       limit_page_length: 200,
     },
   });
-  return res?.data || [];
+  const remote = res?.data || [];
+  return isSandboxMode() ? mergeSandboxBins(remote, { warehouse }) : remote;
 }
